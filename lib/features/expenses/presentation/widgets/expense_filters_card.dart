@@ -4,8 +4,9 @@ import '../../domain/category.dart';
 import '../../domain/tag.dart';
 
 /// Card dei filtri condivisa tra la pagina di riepilogo (grafici) e la home del
-/// budget: categorie, sottocategorie (limitate alle categorie scelte), tag e il
-/// filtro "Escludi spese straordinarie".
+/// budget: categorie, sottocategorie (limitate alle categorie scelte) e tag,
+/// tutti come menù a tendina a selezione multipla ([MultiSelectFilterMenu],
+/// compatti anche con molte voci), più il filtro "Escludi spese straordinarie".
 ///
 /// La sezione del periodo (dropdown + date personalizzate) è specifica della
 /// pagina grafici e viene passata via [periodSection]: nella home è `null`, così
@@ -57,15 +58,18 @@ class ExpenseFiltersCard extends StatelessWidget {
               periodSection!,
               const SizedBox(height: 14),
             ],
-            FilterChipsGroup(
+            MultiSelectFilterMenu(
               label: 'Categorie',
               options: [for (final c in categories) (id: c.id, name: c.name)],
               selected: categoryIds,
               onToggle: onToggleCategory,
+              emptyText: 'Nessuna categoria',
             ),
+            // Il menù Sottocategorie compare solo quando almeno una categoria
+            // selezionata ha delle sottocategorie (come prima con le chip).
             if (subOptions.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              FilterChipsGroup(
+              const SizedBox(height: 12),
+              MultiSelectFilterMenu(
                 label: 'Sottocategorie',
                 options: [for (final s in subOptions) (id: s.id, name: s.name)],
                 selected: subcategoryIds,
@@ -73,12 +77,14 @@ class ExpenseFiltersCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            // Il filtro Tag c'è sempre (menù a tendina a selezione multipla);
-            // se non ci sono ancora tag, il campo lo segnala ed è disabilitato.
-            TagFilterMenu(
-              tags: tags,
+            // Il filtro Tag c'è sempre; se non ci sono ancora tag, il campo lo
+            // segnala ed è disabilitato.
+            MultiSelectFilterMenu(
+              label: 'Tag',
+              options: [for (final t in tags) (id: t.id, name: t.name)],
               selected: tagIds,
               onToggle: onToggleTag,
+              emptyText: 'Nessuna tag ancora',
             ),
             const SizedBox(height: 4),
             _ExcludeExceptionalRow(
@@ -92,75 +98,39 @@ class ExpenseFiltersCard extends StatelessWidget {
   }
 }
 
-typedef ChipOption = ({String id, String name});
+typedef FilterOption = ({String id, String name});
 
-/// Gruppo di chip a selezione multipla (vuoto = "Tutte").
-class FilterChipsGroup extends StatelessWidget {
-  const FilterChipsGroup({
+/// Filtro a menù a tendina a selezione multipla (checkbox), compatto anche con
+/// molte voci: il campo mostra "Tutte" o l'elenco delle selezionate. Selezione
+/// vuota = "Tutte"; semantica OR coerente tra i filtri. Il menù resta aperto
+/// durante la selezione. Se non ci sono opzioni, il campo è disabilitato e
+/// mostra [emptyText].
+class MultiSelectFilterMenu extends StatelessWidget {
+  const MultiSelectFilterMenu({
     super.key,
     required this.label,
     required this.options,
     required this.selected,
     required this.onToggle,
+    this.emptyText = 'Nessuna voce',
   });
 
   final String label;
-  final List<ChipOption> options;
+  final List<FilterOption> options;
   final Set<String> selected;
   final ValueChanged<String> onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (final o in options)
-              FilterChip(
-                label: Text(o.name),
-                selected: selected.contains(o.id),
-                onSelected: (_) => onToggle(o.id),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Filtro Tag come menù a tendina a selezione multipla (checkbox). Selezione
-/// vuota = "Tutte"; semantica OR coerente con il resto dei filtri. Se non ci
-/// sono tag nel budget, il campo è disabilitato e lo segnala.
-class TagFilterMenu extends StatelessWidget {
-  const TagFilterMenu({
-    super.key,
-    required this.tags,
-    required this.selected,
-    required this.onToggle,
-  });
-
-  final List<Tag> tags;
-  final Set<String> selected;
-  final ValueChanged<String> onToggle;
+  final String emptyText;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final empty = tags.isEmpty;
-    final selectedNames =
-        tags.where((t) => selected.contains(t.id)).map((t) => t.name).toList();
+    final empty = options.isEmpty;
+    final selectedNames = [
+      for (final o in options)
+        if (selected.contains(o.id)) o.name,
+    ];
     final text = empty
-        ? 'Nessuna tag ancora'
+        ? emptyText
         : selectedNames.isEmpty
             ? 'Tutte'
             : selectedNames.join(', ');
@@ -170,7 +140,7 @@ class TagFilterMenu extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(14),
           child: InputDecorator(
-            decoration: const InputDecoration(labelText: 'Tag', isDense: true),
+            decoration: InputDecoration(labelText: label, isDense: true),
             child: Row(
               children: [
                 Expanded(
@@ -194,13 +164,13 @@ class TagFilterMenu extends StatelessWidget {
 
     return MenuAnchor(
       menuChildren: [
-        for (final t in tags)
+        for (final o in options)
           SizedBox(
             width: 260,
             child: CheckboxListTile(
-              value: selected.contains(t.id),
-              onChanged: (_) => onToggle(t.id),
-              title: Text(t.name),
+              value: selected.contains(o.id),
+              onChanged: (_) => onToggle(o.id),
+              title: Text(o.name),
               dense: true,
               controlAffinity: ListTileControlAffinity.leading,
             ),

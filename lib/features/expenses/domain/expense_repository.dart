@@ -85,6 +85,22 @@ abstract class ExpenseRepository {
     required String name,
   });
 
+  /// Rinomina una sottocategoria esistente. Le spese restano collegate (via id),
+  /// quindi la modifica si riflette su tutte automaticamente.
+  Future<void> updateSubcategory({
+    required String subcategoryId,
+    required String name,
+  });
+
+  /// Elimina una categoria del budget (le sue sottocategorie cadono in cascata).
+  /// Lancia [CategoryInUseException] se qualche spesa è ancora assegnata alla
+  /// categoria o a una sua sottocategoria.
+  Future<void> deleteCategory(String categoryId);
+
+  /// Elimina una sottocategoria. Lancia [CategoryInUseException] se qualche
+  /// spesa è ancora assegnata.
+  Future<void> deleteSubcategory(String subcategoryId);
+
   /// Aggiorna titolo, importo, data, categoria, sottocategoria e tag di una spesa
   /// esistente. Le tag passate sostituiscono integralmente quelle precedenti.
   Future<void> updateExpense({

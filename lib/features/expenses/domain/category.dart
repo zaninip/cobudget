@@ -1,3 +1,10 @@
+/// Lanciata quando si tenta di eliminare una categoria o sottocategoria a cui
+/// sono ancora assegnate delle spese: la FK di expenses (senza ON DELETE) fa
+/// fallire la cancellazione e l'app la traduce in questo errore di dominio.
+class CategoryInUseException implements Exception {
+  const CategoryInUseException();
+}
+
 /// Sottocategoria di spesa, figlia di una [ExpenseCategory] (vedi DATABASE_SCHEMA.md).
 class Subcategory {
   const Subcategory({required this.id, required this.name});

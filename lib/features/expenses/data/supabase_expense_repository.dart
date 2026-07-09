@@ -232,6 +232,37 @@ class SupabaseExpenseRepository implements ExpenseRepository {
   }
 
   @override
+  Future<void> updateSubcategory({
+    required String subcategoryId,
+    required String name,
+  }) async {
+    await _client
+        .from('subcategories')
+        .update({'name': name})
+        .eq('id', subcategoryId);
+  }
+
+  @override
+  Future<void> deleteCategory(String categoryId) =>
+      _deleteCategoryRow('categories', categoryId);
+
+  @override
+  Future<void> deleteSubcategory(String subcategoryId) =>
+      _deleteCategoryRow('subcategories', subcategoryId);
+
+  /// La vera guardia è la FK di expenses (senza ON DELETE, vedi 0003): se la
+  /// riga è ancora assegnata a qualche spesa Postgres rifiuta con 23503,
+  /// tradotto qui in [CategoryInUseException] per il popup dell'app.
+  Future<void> _deleteCategoryRow(String table, String id) async {
+    try {
+      await _client.from(table).delete().eq('id', id);
+    } on PostgrestException catch (e) {
+      if (e.code == '23503') throw const CategoryInUseException();
+      rethrow;
+    }
+  }
+
+  @override
   Future<void> updateExpense({
     required String id,
     required String budgetId,
