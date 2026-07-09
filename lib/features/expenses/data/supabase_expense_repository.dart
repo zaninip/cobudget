@@ -19,21 +19,13 @@ class SupabaseExpenseRepository implements ExpenseRepository {
     final result = await _client
         .from('categories')
         .select('*, subcategories(*)')
-        .or('budget_id.is.null,budget_id.eq.$budgetId')
+        .eq('budget_id', budgetId)
         .order('created_at')
         .order('created_at', referencedTable: 'subcategories');
 
-    final categories = (result as List)
+    return (result as List)
         .map((e) => ExpenseCategory.fromMap(e as Map<String, dynamic>))
         .toList();
-
-    // Una globale "forkata" dal budget viene oscurata dalla sua copia budget-specifica:
-    // mostriamo solo la copia, non il duplicato globale.
-    final overridden = categories
-        .map((c) => c.overridesCategoryId)
-        .whereType<String>()
-        .toSet();
-    return categories.where((c) => !overridden.contains(c.id)).toList();
   }
 
   @override
@@ -214,27 +206,15 @@ class SupabaseExpenseRepository implements ExpenseRepository {
 
   @override
   Future<void> updateCategory({
-    required String budgetId,
-    required ExpenseCategory category,
+    required String categoryId,
     required String name,
     required String icon,
     required String color,
   }) async {
-    if (category.isGlobal) {
-      // Predefinita: fork in una copia legata al budget (atomico, lato Postgres).
-      await _client.rpc('fork_category', params: {
-        'p_budget_id': budgetId,
-        'p_category_id': category.id,
-        'p_name': name,
-        'p_icon': icon,
-        'p_color': color,
-      });
-    } else {
-      await _client
-          .from('categories')
-          .update({'name': name, 'icon': icon, 'color': color})
-          .eq('id', category.id);
-    }
+    await _client
+        .from('categories')
+        .update({'name': name, 'icon': icon, 'color': color})
+        .eq('id', categoryId);
   }
 
   @override

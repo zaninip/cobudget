@@ -13,7 +13,8 @@ class Subcategory {
   final String name;
 }
 
-/// Categoria principale di spesa, globale (`budgetId == null`) o specifica di un budget.
+/// Categoria principale di spesa, sempre specifica di un budget: le predefinite
+/// vengono copiate nel budget alla sua creazione (vedi 0014_budget_owned_categories.sql).
 class ExpenseCategory {
   const ExpenseCategory({
     required this.id,
@@ -21,8 +22,6 @@ class ExpenseCategory {
     required this.icon,
     required this.color,
     required this.subcategories,
-    this.budgetId,
-    this.overridesCategoryId,
   });
 
   factory ExpenseCategory.fromMap(Map<String, dynamic> map) {
@@ -32,8 +31,6 @@ class ExpenseCategory {
       name: map['name'] as String,
       icon: map['icon'] as String,
       color: map['color'] as String,
-      budgetId: map['budget_id'] as String?,
-      overridesCategoryId: map['overrides_category_id'] as String?,
       subcategories: rawSubcategories
           .map((e) => Subcategory.fromMap(e as Map<String, dynamic>))
           .toList(),
@@ -44,17 +41,6 @@ class ExpenseCategory {
   final String name;
   final String icon;
   final String color;
-
-  /// `null` per le categorie predefinite/globali, valorizzato per quelle del budget.
-  final String? budgetId;
-
-  /// Se valorizzato, questa categoria del budget sostituisce (oscura) la categoria
-  /// globale indicata: nasce dal "fork" di una predefinita modificata.
-  final String? overridesCategoryId;
-
-  /// Le globali (predefinite) non si modificano in place: la modifica crea una copia
-  /// budget-specifica. Le altre si aggiornano direttamente.
-  bool get isGlobal => budgetId == null;
 
   final List<Subcategory> subcategories;
 }

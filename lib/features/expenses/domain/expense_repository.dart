@@ -16,8 +16,8 @@ typedef NewExpense = ({
 
 /// Astrazione su categorie e spese di un budget (vedi ARCHITECTURE.md - flow 4).
 abstract class ExpenseRepository {
-  /// Categorie visibili per il budget (globali + specifiche del budget),
-  /// ciascuna con le proprie sottocategorie.
+  /// Le categorie del budget (le predefinite vengono copiate al suo interno
+  /// alla creazione), ciascuna con le proprie sottocategorie.
   Future<List<ExpenseCategory>> getCategories(String budgetId);
 
   /// Le tag definite nel budget (dizionario per autocomplete e filtri).
@@ -70,16 +70,10 @@ abstract class ExpenseRepository {
     required String color,
   });
 
-  /// Aggiorna nome, icona e colore di una categoria esistente.
-  ///
-  /// Se [category] è una predefinita/globale non viene modificata in place (cambierebbe
-  /// per tutti i budget): si crea una copia legata a [budgetId] e si ri-agganciano le
-  /// spese e la memoria di categorizzazione di quel budget alla copia. Per le categorie
-  /// del budget l'aggiornamento è diretto. Le spese restano collegate (via id), quindi
-  /// non vengono mai perse.
+  /// Aggiorna nome, icona e colore di una categoria esistente. Le spese restano
+  /// collegate (via id), quindi la modifica si riflette su tutte automaticamente.
   Future<void> updateCategory({
-    required String budgetId,
-    required ExpenseCategory category,
+    required String categoryId,
     required String name,
     required String icon,
     required String color,

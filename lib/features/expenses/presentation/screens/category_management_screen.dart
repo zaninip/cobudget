@@ -6,10 +6,10 @@ import '../../domain/category.dart';
 import '../utils/category_visuals.dart';
 import '../widgets/new_category_dialog.dart';
 
-/// Schermata "Gestione categorie": elenca le categorie disponibili nel budget
-/// (predefinite + create dall'utente) e permette di modificarne icona, nome e
-/// colore o di crearne di nuove. Modificare una predefinita ne crea una copia
-/// legata al budget senza intaccare le spese già salvate (vedi 0012_edit_category.sql).
+/// Schermata "Gestione categorie": elenca le categorie del budget (le predefinite
+/// vengono copiate al suo interno alla creazione, vedi 0014_budget_owned_categories.sql)
+/// e permette di modificarne icona, nome e colore o di crearne di nuove. Le spese
+/// già salvate puntano alla categoria via id e si adeguano automaticamente.
 class CategoryManagementScreen extends ConsumerWidget {
   const CategoryManagementScreen({super.key, required this.budgetId});
 
@@ -77,11 +77,11 @@ class _CategoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = categoryColor(category.color);
-    final subtitle = category.isGlobal
-        ? 'Predefinita'
-        : (category.subcategories.isEmpty
-            ? 'Personalizzata'
-            : '${category.subcategories.length} sottocategorie');
+    final subtitle = switch (category.subcategories.length) {
+      0 => 'Nessuna sottocategoria',
+      1 => '1 sottocategoria',
+      final n => '$n sottocategorie',
+    };
 
     return Card(
       clipBehavior: Clip.antiAlias,

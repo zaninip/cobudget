@@ -10,8 +10,8 @@ import '../utils/category_visuals.dart';
 /// (nome, icona, colore), vedi ARCHITECTURE.md - flow 4.
 ///
 /// Se [category] è valorizzata il dialog è in modalità modifica: i campi sono
-/// precompilati e al salvataggio viene aggiornata (le predefinite vengono "forkate"
-/// in una copia legata al budget, senza perdere le spese collegate).
+/// precompilati e al salvataggio la categoria viene aggiornata in place (le spese
+/// collegate si adeguano automaticamente, puntano alla categoria via id).
 class NewCategoryDialog extends ConsumerStatefulWidget {
   const NewCategoryDialog({super.key, required this.budgetId, this.category});
 
@@ -53,15 +53,11 @@ class _NewCategoryDialogState extends ConsumerState<NewCategoryDialog> {
       Object? result;
       if (_isEditing) {
         await repository.updateCategory(
-          budgetId: widget.budgetId,
-          category: widget.category!,
+          categoryId: widget.category!.id,
           name: _nameController.text.trim(),
           icon: _selectedIcon,
           color: _selectedColor,
         );
-        // Il fork di una predefinita ri-aggancia le spese del budget alla copia:
-        // ricarichiamo anche le spese perché la categoria mostrata può cambiare.
-        ref.invalidate(recentExpensesProvider(widget.budgetId));
       } else {
         result = await repository.createCategory(
           budgetId: widget.budgetId,
