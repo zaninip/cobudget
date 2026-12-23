@@ -1,11 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/widgets/app_bar_icon_button.dart';
+import '../../../../core/widgets/error_dialog.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../budget/data/supabase_budget_repository.dart';
 import '../../data/supabase_expense_repository.dart';
@@ -13,6 +17,7 @@ import '../../domain/category.dart';
 import '../../domain/expense.dart';
 import '../../domain/tag.dart';
 import '../utils/category_visuals.dart';
+import '../utils/expense_export.dart';
 import '../utils/expense_summary.dart';
 import '../widgets/expense_detail_dialog.dart';
 import '../widgets/expense_filters_card.dart';
@@ -27,6 +32,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
+
+const _xlsxMimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   // Stato dei filtri: stesso modello della pagina grafici, più "mostra movimenti
@@ -90,7 +97,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           final tags = tagsAsync.value ?? const <Tag>[];
 
           // Tutti i filtri (periodo compreso) producono un unico elenco: le box ne
-          // sommano uscite ed entrate, la lista lo mostra.
+          // sommano uscite ed entrate, la lista lo mostra, l'export lo salva.
           final filtered = filterExpenses(
             expenses,
             period: _period,
@@ -132,8 +139,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Movimenti', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Movimenti', style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  TextButton.icon(
+                    onPressed: filtered.isEmpty
+                        ? null
+                        : () => _export(
+                              filtered,
+                              categories: categories,
+                              tags: tags,
+                              budgetName: budget.value?.name ?? '',
+                            ),
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text('Esporta Excel'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               if (filtered.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
@@ -166,6 +191,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         label: const Text('Nuova spesa'),
       ),
     );
+  }
+
+  /// Esporta in Excel le voci filtrate e apre il menù Condividi del sistema (sul
+  /// web il file viene scaricato).
+  Future<void> _export(
+    List<Expense> filtered, {
+    required List<ExpenseCategory> categories,
+    required List<Tag> tags,
+    required String budgetName,
+  }) async {
+    try {
+      final bytes = Uint8List.fromList(
+        buildExpensesXlsx(filtered, categories: categories, tags: tags),
+      );
+      final fileName = expensesExportFileName(budgetName, DateTime.now());
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: _xlsxMimeType, name: fileName)],
+          fileNameOverrides: [fileName],
+        ),
+      );
+    } catch (e) {
+      if (mounted) await showErrorDialog(context, 'Esportazione non riuscita: $e');
+    }
   }
 
   /// Barra filtri (stessa della pagina grafici, più "mostra movimenti futuri").
