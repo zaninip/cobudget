@@ -88,7 +88,7 @@ class _DateHit {
 /// Estrae le voci dalle righe OCR.
 List<ExtractedExpense> parseOcrLines(
   List<OcrLine> lines, {
-  required int currentYear,
+  required DateTime today,
 }) {
   final nonEmpty = lines.where((l) => l.text.trim().isNotEmpty).toList();
   if (nonEmpty.isEmpty) return const [];
@@ -150,7 +150,7 @@ List<ExtractedExpense> parseOcrLines(
   // 4. Date-intestazione di sezione: righe libere che contengono una data.
   final headerDates = <_HeaderDate>[];
   for (final h in headers) {
-    final hit = _findDate(h.text, currentYear);
+    final hit = _findDate(h.text, today);
     if (hit != null) headerDates.add(_HeaderDate(h.rect.center.dy, hit.date));
   }
   headerDates.sort((a, b) => a.cy.compareTo(b.cy));
@@ -165,7 +165,7 @@ List<ExtractedExpense> parseOcrLines(
       });
     var text = parts.map((p) => p.text.trim()).where((t) => t.isNotEmpty).join(' ');
 
-    final inline = _findDate(text, currentYear);
+    final inline = _findDate(text, today);
     DateTime? date;
     if (inline != null) {
       date = inline.date;
@@ -229,7 +229,7 @@ String _cleanTitle(String text) {
 
 /// Cerca una data nel testo, provando i formati in ordine di specificita':
 /// ISO (anno a 4 cifre) -> numerico gg/mm -> testuale giorno-mese -> mese-giorno.
-_DateHit? _findDate(String text, int currentYear) {
+_DateHit? _findDate(String text, DateTime today) {
   for (final m in _isoDateRe.allMatches(text)) {
     final d = _buildDate(
       int.parse(m.group(1)!),
@@ -239,29 +239,27 @@ _DateHit? _findDate(String text, int currentYear) {
     if (d != null) return _DateHit(d, m.start, m.end);
   }
   for (final m in _numDateRe.allMatches(text)) {
-    final d = _parseNumericDate(m, currentYear);
+    final d = _parseNumericDate(m, today);
     if (d != null) return _DateHit(d, m.start, m.end);
   }
   for (final m in _textDateDmRe.allMatches(text)) {
-    final d = _parseTextualDate(m.group(1)!, m.group(2)!, m.group(3), currentYear);
+    final d = _parseTextualDate(m.group(1)!, m.group(2)!, m.group(3), today);
     if (d != null) return _DateHit(d, m.start, m.end);
   }
   for (final m in _textDateMdRe.allMatches(text)) {
-    final d = _parseTextualDate(m.group(2)!, m.group(1)!, m.group(3), currentYear);
+    final d = _parseTextualDate(m.group(2)!, m.group(1)!, m.group(3), today);
     if (d != null) return _DateHit(d, m.start, m.end);
   }
   return null;
 }
 
-DateTime? _parseNumericDate(RegExpMatch m, int currentYear) {
+DateTime? _parseNumericDate(RegExpMatch m, DateTime today) {
   final day = int.parse(m.group(1)!);
   final month = int.parse(m.group(2)!);
   final rawYear = m.group(3);
-  var year = currentYear;
-  if (rawYear != null) {
-    year = int.parse(rawYear);
-    if (year < 100) year += 2000;
-  }
+  if (rawYear == null) return _yearlessDate(month, day, today);
+  var year = int.parse(rawYear);
+  if (year < 100) year += 2000;
   return _buildDate(year, month, day);
 }
 
@@ -269,13 +267,29 @@ DateTime? _parseTextualDate(
   String dayStr,
   String monthWord,
   String? rawYear,
-  int currentYear,
+  DateTime today,
 ) {
   final day = int.parse(dayStr);
   final month = _monthFromWord(monthWord);
   if (month == null) return null;
-  final year = rawYear != null ? int.parse(rawYear) : currentYear;
-  return _buildDate(year, month, day);
+  if (rawYear == null) return _yearlessDate(month, day, today);
+  return _buildDate(int.parse(rawYear), month, day);
+}
+
+// Tolleranza per le voci con data leggermente futura (es. addebiti programmati).
+const _futureToleranceDays = 7;
+
+/// Data senza anno esplicito, riferita al periodo attuale: anno corrente, oppure
+/// l'anno precedente se con l'anno corrente cadrebbe oltre [_futureToleranceDays]
+/// giorni nel futuro (es. a gennaio una voce del 28/12 e' di dicembre scorso).
+/// Stessa regola della Edge Function `extract-expenses` (motore Claude).
+DateTime? _yearlessDate(int month, int day, DateTime today) {
+  final limit = DateTime(today.year, today.month, today.day + _futureToleranceDays);
+  final date = _buildDate(today.year, month, day);
+  if (date == null || date.isAfter(limit)) {
+    return _buildDate(today.year - 1, month, day) ?? date;
+  }
+  return date;
 }
 
 DateTime? _buildDate(int year, int month, int day) {

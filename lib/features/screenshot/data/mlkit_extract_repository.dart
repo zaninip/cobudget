@@ -42,7 +42,7 @@ class MlKitExtractRepository implements ExtractRepository {
           for (final line in block.lines)
             OcrLine(line.text, line.boundingBox),
       ];
-      return parseOcrLines(lines, currentYear: DateTime.now().year);
+      return parseOcrLines(lines, today: DateTime.now());
     } finally {
       await recognizer.close();
     }
