@@ -271,6 +271,7 @@ class SupabaseExpenseRepository implements ExpenseRepository {
     required DateTime date,
     required String categoryId,
     String? subcategoryId,
+    required ExpenseType type,
     bool isExceptional = false,
     List<String> tagNames = const [],
   }) async {
@@ -280,11 +281,55 @@ class SupabaseExpenseRepository implements ExpenseRepository {
       'date': _formatDate(date),
       'category_id': categoryId,
       'subcategory_id': subcategoryId,
+      'type': type.name,
       'is_exceptional': isExceptional,
     }).eq('id', id);
     // Le tag passate sostituiscono integralmente quelle precedenti.
     await _client.from('expense_tags').delete().eq('expense_id', id);
     await _attachTags(id, budgetId, tagNames);
+  }
+
+  @override
+  Future<void> updateSpreadGroup({
+    required String spreadGroupId,
+    required String budgetId,
+    required String baseTitle,
+    required String categoryId,
+    String? subcategoryId,
+    required ExpenseType type,
+    bool isExceptional = false,
+    List<String> tagNames = const [],
+  }) async {
+    final rows = await _client
+        .from('expenses')
+        .select('id, title')
+        .eq('spread_group_id', spreadGroupId);
+    final ids = [for (final row in rows as List) (row as Map)['id'] as String];
+    if (ids.isEmpty) return;
+
+    // Campi comuni in un solo update; il titolo differisce per rata (suffisso i/N).
+    await _client.from('expenses').update({
+      'category_id': categoryId,
+      'subcategory_id': subcategoryId,
+      'type': type.name,
+      'is_exceptional': isExceptional,
+    }).eq('spread_group_id', spreadGroupId);
+    await Future.wait([
+      for (final row in rows)
+        _client.from('expenses').update({
+          'title': spreadTitle(baseTitle, (row as Map)['title'] as String),
+        }).eq('id', row['id'] as String),
+    ]);
+
+    await _client.from('expense_tags').delete().inFilter('expense_id', ids);
+    final idByLower = await _resolveTagIdMap(budgetId, tagNames);
+    final tagIds = _tagIdsFor(tagNames, idByLower);
+    if (tagIds.isNotEmpty) {
+      await _client.from('expense_tags').insert([
+        for (final id in ids)
+          for (final tagId in tagIds) {'expense_id': id, 'tag_id': tagId},
+      ]);
+    }
   }
 
   @override

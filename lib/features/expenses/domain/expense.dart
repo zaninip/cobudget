@@ -62,3 +62,17 @@ class Expense {
 
   bool get isIncome => type == ExpenseType.income;
 }
+
+// Suffisso "i/N" che identifica la rata di una spesa spalmata.
+final _spreadSuffixRe = RegExp(r'\s+\d+/\d+$');
+
+/// Titolo base di una rata, senza il suffisso "i/N" ("Netflix 3/12" -> "Netflix").
+String spreadBaseTitle(String title) => title.replaceFirst(_spreadSuffixRe, '').trim();
+
+/// Nuovo titolo di una rata: [baseTitle] seguito dal suffisso "i/N" del titolo
+/// attuale [currentTitle] (se non ce l'ha, resta solo il titolo base).
+String spreadTitle(String baseTitle, String currentTitle) {
+  final suffix = _spreadSuffixRe.firstMatch(currentTitle)?.group(0)?.trim();
+  final base = spreadBaseTitle(baseTitle);
+  return suffix == null ? base : '$base $suffix';
+}

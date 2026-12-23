@@ -101,8 +101,8 @@ abstract class ExpenseRepository {
   /// spesa è ancora assegnata.
   Future<void> deleteSubcategory(String subcategoryId);
 
-  /// Aggiorna titolo, importo, data, categoria, sottocategoria e tag di una spesa
-  /// esistente. Le tag passate sostituiscono integralmente quelle precedenti.
+  /// Aggiorna tutti i campi di una spesa esistente (gli stessi della creazione).
+  /// Le tag passate sostituiscono integralmente quelle precedenti.
   Future<void> updateExpense({
     required String id,
     required String budgetId,
@@ -111,6 +111,22 @@ abstract class ExpenseRepository {
     required DateTime date,
     required String categoryId,
     String? subcategoryId,
+    required ExpenseType type,
+    bool isExceptional = false,
+    List<String> tagNames = const [],
+  });
+
+  /// Applica a tutte le rate della spesa spalmata [spreadGroupId] i campi comuni:
+  /// titolo base (ogni rata mantiene il proprio suffisso "i/N"), categoria,
+  /// sottocategoria, tipo, flag straordinaria e tag (sostituite integralmente).
+  /// Importo e data restano quelli di ciascuna rata.
+  Future<void> updateSpreadGroup({
+    required String spreadGroupId,
+    required String budgetId,
+    required String baseTitle,
+    required String categoryId,
+    String? subcategoryId,
+    required ExpenseType type,
     bool isExceptional = false,
     List<String> tagNames = const [],
   });

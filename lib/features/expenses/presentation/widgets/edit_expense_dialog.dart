@@ -11,7 +11,13 @@ import 'category_selector.dart';
 import 'exceptional_expense_checkbox.dart';
 import 'tag_selector.dart';
 
-/// Dialog per modificare titolo e importo di una spesa esistente.
+/// Ambito di applicazione delle modifiche a una rata di una spesa spalmata.
+enum _SpreadScope { single, all }
+
+/// Dialog per modificare una spesa esistente: tutti i campi della creazione
+/// (tipo, titolo, importo, data, categoria/sottocategoria, tag, straordinaria).
+/// Per una rata di una spesa spalmata chiede se applicare le modifiche solo a
+/// quella rata o a tutte (importo e data restano comunque della singola rata).
 class EditExpenseDialog extends ConsumerStatefulWidget {
   const EditExpenseDialog({super.key, required this.expense});
 
@@ -31,6 +37,7 @@ class _EditExpenseDialogState extends ConsumerState<EditExpenseDialog> {
   late String? _categoryId = widget.expense.categoryId;
   late String? _subcategoryId = widget.expense.subcategoryId;
   late DateTime _date = widget.expense.date;
+  late ExpenseType _type = widget.expense.type;
   late bool _isExceptional = widget.expense.isExceptional;
   // Inizializzato (lazy) dai tagIds della spesa appena le tag sono caricate.
   List<String>? _tagNames;
@@ -48,27 +55,37 @@ class _EditExpenseDialogState extends ConsumerState<EditExpenseDialog> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (widget.expense.spreadGroupId != null) {
-      final confirmed = await showDialog<bool>(
+    final spreadGroupId = widget.expense.spreadGroupId;
+    var scope = _SpreadScope.single;
+    if (spreadGroupId != null) {
+      final chosen = await showDialog<_SpreadScope>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Spesa spalmata'),
           content: const Text(
-            'Questa spesa è spalmata su più mesi, sei sicuro di voler applicare le modifiche?',
+            'Questa voce è una rata di una spesa spalmata su più mesi. Vuoi applicare '
+            'le modifiche solo a questa rata o a tutte?\n\n'
+            'Con "Tutte le rate" titolo, tipo, categoria, tag e "straordinaria" '
+            'vengono aggiornati su ogni rata; importo e data solo su questa.',
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => Navigator.of(context).pop(),
               child: const Text('Annulla'),
             ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(_SpreadScope.single),
+              child: const Text('Solo questa'),
+            ),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Conferma'),
+              onPressed: () => Navigator.of(context).pop(_SpreadScope.all),
+              child: const Text('Tutte le rate'),
             ),
           ],
         ),
       );
-      if (confirmed != true) return;
+      if (chosen == null) return;
+      scope = chosen;
     }
 
     setState(() {
@@ -78,24 +95,45 @@ class _EditExpenseDialogState extends ConsumerState<EditExpenseDialog> {
 
     try {
       final title = _titleController.text.trim();
-      await ref.read(expenseRepositoryProvider).updateExpense(
-            id: widget.expense.id,
-            budgetId: widget.expense.budgetId,
-            title: title,
-            amount: parseAmount(_amountController.text)!,
-            date: _date,
-            categoryId: _categoryId!,
-            subcategoryId: _subcategoryId,
-            isExceptional: _isExceptional,
-            tagNames: _tagNames ?? const [],
-          );
+      final repository = ref.read(expenseRepositoryProvider);
+      final tagNames = _tagNames ?? const <String>[];
+      if (scope == _SpreadScope.all) {
+        await repository.updateSpreadGroup(
+          spreadGroupId: spreadGroupId!,
+          budgetId: widget.expense.budgetId,
+          baseTitle: title,
+          categoryId: _categoryId!,
+          subcategoryId: _subcategoryId,
+          type: _type,
+          isExceptional: _isExceptional,
+          tagNames: tagNames,
+        );
+      }
+      // Importo e data sono sempre della singola rata; con "tutte le rate" il
+      // titolo di questa riceve comunque il proprio suffisso "i/N".
+      await repository.updateExpense(
+        id: widget.expense.id,
+        budgetId: widget.expense.budgetId,
+        title: scope == _SpreadScope.all ? spreadTitle(title, widget.expense.title) : title,
+        amount: parseAmount(_amountController.text)!,
+        date: _date,
+        categoryId: _categoryId!,
+        subcategoryId: _subcategoryId,
+        type: _type,
+        isExceptional: _isExceptional,
+        tagNames: tagNames,
+      );
       // Alimenta la memoria di categorizzazione con la scelta dell'utente. Best-effort.
       var learningOk = true;
       try {
         await ref.read(categoryLearningRepositoryProvider).recordChoices(
           budgetId: widget.expense.budgetId,
           entries: [
-            (title: title, categoryId: _categoryId!, subcategoryId: _subcategoryId),
+            (
+              title: spreadGroupId != null ? spreadBaseTitle(title) : title,
+              categoryId: _categoryId!,
+              subcategoryId: _subcategoryId,
+            ),
           ],
         );
       } catch (_) {
@@ -138,6 +176,26 @@ class _EditExpenseDialogState extends ConsumerState<EditExpenseDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ExpenseType>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ExpenseType.expense,
+                      label: Text('Uscita'),
+                      icon: Icon(Icons.south_west),
+                    ),
+                    ButtonSegment(
+                      value: ExpenseType.income,
+                      label: Text('Entrata'),
+                      icon: Icon(Icons.north_east),
+                    ),
+                  ],
+                  selected: {_type},
+                  onSelectionChanged: (selection) => setState(() => _type = selection.first),
+                ),
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _titleController,
                 decoration: const InputDecoration(labelText: 'Titolo'),

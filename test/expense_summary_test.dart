@@ -168,6 +168,20 @@ void main() {
     });
   });
 
+  group('spreadTitle / spreadBaseTitle', () {
+    test('titolo base senza suffisso i/N', () {
+      expect(spreadBaseTitle('Netflix 3/12'), 'Netflix');
+      expect(spreadBaseTitle('Netflix'), 'Netflix');
+    });
+
+    test('nuovo titolo mantiene il suffisso della rata', () {
+      expect(spreadTitle('Spotify', 'Netflix 3/12'), 'Spotify 3/12');
+      // Se l'utente lascia il suffisso nel titolo modificato non viene duplicato.
+      expect(spreadTitle('Spotify 3/12', 'Netflix 5/12'), 'Spotify 5/12');
+      expect(spreadTitle('Spotify', 'Netflix'), 'Spotify');
+    });
+  });
+
   group('computeTotals', () {
     test('separa uscite ed entrate e calcola il saldo', () {
       final totals = computeTotals([
