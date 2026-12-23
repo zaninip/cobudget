@@ -32,6 +32,15 @@ class AuthController extends AsyncNotifier<String?> {
     });
   }
 
+  Future<void> sendPasswordReset({required String email}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(authRepositoryProvider).sendPasswordResetEmail(email);
+      return 'Se l\'email è registrata, riceverai a breve un link per reimpostare '
+          'la password. Aprilo da questo dispositivo.';
+    });
+  }
+
   Future<void> signOut() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {

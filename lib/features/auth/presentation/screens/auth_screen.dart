@@ -43,10 +43,21 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
   /// l'animazione: agiamo solo quando l'indice cambia davvero.
   void _onTabChanged() {
     if (_tabController.index == _lastTabIndex) return;
-    _lastTabIndex = _tabController.index;
+    setState(() => _lastTabIndex = _tabController.index);
     _emailController.clear();
     _passwordController.clear();
     _formKey.currentState?.reset();
+  }
+
+  /// Chiede l'email (precompilata con quella già digitata) e invia il link di
+  /// recupero password.
+  Future<void> _forgotPassword() async {
+    final email = await showDialog<String>(
+      context: context,
+      builder: (_) => _ForgotPasswordDialog(initialEmail: _emailController.text.trim()),
+    );
+    if (email == null) return;
+    ref.read(authControllerProvider.notifier).sendPasswordReset(email: email);
   }
 
   void _submit() {
@@ -184,7 +195,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
                         return null;
                       },
                     ),
-                    const SizedBox(height: 24),
+                    if (_lastTabIndex == 0)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: isLoading ? null : _forgotPassword,
+                          child: const Text('Password dimenticata?'),
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
                       child: LoadingButton(
@@ -200,6 +220,77 @@ class _AuthScreenState extends ConsumerState<AuthScreen>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Dialog "Password dimenticata?": possiede il proprio controller (così non
+/// viene smaltito durante l'animazione di chiusura) e ritorna l'email inserita.
+class _ForgotPasswordDialog extends StatefulWidget {
+  const _ForgotPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _emailController = TextEditingController(text: widget.initialEmail);
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.of(context).pop(_emailController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Password dimenticata?'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Inserisci la tua email: ti invieremo un link per impostare una nuova password.',
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              autofocus: widget.initialEmail.isEmpty,
+              decoration: const InputDecoration(labelText: 'Email'),
+              onFieldSubmitted: (_) => _submit(),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Inserisci la tua email';
+                }
+                if (!value.contains('@')) {
+                  return 'Email non valida';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Invia link')),
+      ],
     );
   }
 }

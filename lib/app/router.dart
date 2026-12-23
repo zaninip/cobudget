@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/providers/supabase_provider.dart';
 import '../core/utils/go_router_refresh_stream.dart';
+import '../features/auth/presentation/controllers/password_recovery_controller.dart';
 import '../features/auth/presentation/screens/auth_screen.dart';
+import '../features/auth/presentation/screens/reset_password_screen.dart';
 import '../features/budget/presentation/screens/budgets_dashboard_screen.dart';
 import '../features/budget/presentation/screens/settings_screen.dart';
 import '../features/expenses/presentation/screens/budget_summary_screen.dart';
@@ -14,16 +17,29 @@ import '../features/screenshot/presentation/screens/screenshot_import_screen.dar
 
 final routerProvider = Provider<GoRouter>((ref) {
   final supabase = ref.watch(supabaseClientProvider);
+  // Letto prima di creare il refresh sullo stream auth, così riceve l'evento
+  // passwordRecovery prima che il router rivaluti il redirect.
+  final recovery = ref.watch(passwordRecoveryControllerProvider);
 
   final refreshListenable = GoRouterRefreshStream(supabase.auth.onAuthStateChange);
   ref.onDispose(refreshListenable.dispose);
 
   return GoRouter(
     initialLocation: '/',
-    refreshListenable: refreshListenable,
+    refreshListenable: Listenable.merge([refreshListenable, recovery]),
     redirect: (context, state) {
       final isLoggedIn = supabase.auth.currentSession != null;
       final isLoggingIn = state.matchedLocation == '/login';
+      final isResetting = state.matchedLocation == '/reset-password';
+
+      // Recupero password in corso (link dell'email aperto): la sessione esiste
+      // già, ma prima di entrare nell'app l'utente deve scegliere la nuova password.
+      if (recovery.pending && isLoggedIn) {
+        return isResetting ? null : '/reset-password';
+      }
+      if (isResetting) {
+        return isLoggedIn ? '/' : '/login';
+      }
 
       if (!isLoggedIn) {
         return isLoggingIn ? null : '/login';
@@ -43,6 +59,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/login',
         name: 'login',
         builder: (context, state) => const AuthScreen(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        name: 'reset-password',
+        builder: (context, state) => const ResetPasswordScreen(),
       ),
       GoRoute(
         path: '/budget/:budgetId',
