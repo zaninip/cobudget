@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/formatters.dart';
 import '../../domain/category.dart';
 import '../../domain/tag.dart';
+import '../utils/expense_summary.dart';
 
 /// Card dei filtri condivisa tra la pagina di riepilogo (grafici) e la home del
-/// budget: categorie, sottocategorie (limitate alle categorie scelte) e tag,
-/// tutti come menù a tendina a selezione multipla ([MultiSelectFilterMenu],
-/// compatti anche con molte voci), più il filtro "Escludi spese straordinarie".
-///
-/// La sezione del periodo (dropdown + date personalizzate) è specifica della
-/// pagina grafici e viene passata via [periodSection]: nella home è `null`, così
-/// l'aspetto resta identico ma senza filtro temporale.
+/// budget: periodo ([periodSection], di solito un [PeriodFilterSection]),
+/// categorie, sottocategorie (limitate alle categorie scelte) e tag, tutti come
+/// menù a tendina a selezione multipla ([MultiSelectFilterMenu], compatti anche
+/// con molte voci), più il filtro "Escludi spese straordinarie".
 class ExpenseFiltersCard extends StatelessWidget {
   const ExpenseFiltersCard({
     super.key,
@@ -38,7 +37,7 @@ class ExpenseFiltersCard extends StatelessWidget {
   final bool excludeExceptional;
   final ValueChanged<bool> onExcludeExceptionalChanged;
 
-  /// Sezione periodo mostrata in cima alla card (solo pagina grafici).
+  /// Sezione periodo mostrata in cima alla card.
   final Widget? periodSection;
 
   @override
@@ -178,6 +177,112 @@ class MultiSelectFilterMenu extends StatelessWidget {
       ],
       builder: (context, controller, _) => field(
         () => controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+}
+
+/// Sezione Periodo della card filtri: dropdown dei preset e, se il periodo è
+/// personalizzato, i due campi data Da/A (estremi inclusivi).
+class PeriodFilterSection extends StatelessWidget {
+  const PeriodFilterSection({
+    super.key,
+    required this.period,
+    required this.customStart,
+    required this.customEnd,
+    required this.onPeriodChanged,
+    required this.onCustomStartChanged,
+    required this.onCustomEndChanged,
+  });
+
+  final SummaryPeriod period;
+  final DateTime? customStart;
+  final DateTime? customEnd;
+  final ValueChanged<SummaryPeriod> onPeriodChanged;
+  final ValueChanged<DateTime> onCustomStartChanged;
+  final ValueChanged<DateTime> onCustomEndChanged;
+
+  Future<void> _pickDate(
+    BuildContext context,
+    DateTime? current,
+    ValueChanged<DateTime> onPicked,
+  ) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) onPicked(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<SummaryPeriod>(
+          initialValue: period,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Periodo', isDense: true),
+          items: [
+            for (final p in SummaryPeriod.values)
+              DropdownMenuItem(value: p, child: Text(p.label)),
+          ],
+          onChanged: (value) {
+            if (value != null) onPeriodChanged(value);
+          },
+        ),
+        if (period == SummaryPeriod.custom) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _DateField(
+                  label: 'Da',
+                  value: customStart,
+                  onTap: () => _pickDate(context, customStart, onCustomStartChanged),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _DateField(
+                  label: 'A',
+                  value: customEnd,
+                  onTap: () => _pickDate(context, customEnd, onCustomEndChanged),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Campo data tappabile (apre il date picker) usato dal periodo personalizzato.
+class _DateField extends StatelessWidget {
+  const _DateField({required this.label, required this.value, required this.onTap});
+
+  final String label;
+  final DateTime? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: InputDecorator(
+        decoration: InputDecoration(labelText: label, isDense: true),
+        child: Text(
+          value != null ? formatDate(value!) : 'gg/mm/aaaa',
+          style: TextStyle(
+            color: value != null
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }

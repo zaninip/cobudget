@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme.dart';
-import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/amount_text.dart';
 import '../../../../core/widgets/app_bar_icon_button.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -174,46 +173,13 @@ class _BudgetSummaryScreenState extends ConsumerState<BudgetSummaryScreen> {
       });
     }
 
-    final periodSection = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DropdownButtonFormField<SummaryPeriod>(
-          initialValue: _period,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Periodo', isDense: true),
-          items: [
-            for (final p in SummaryPeriod.values)
-              DropdownMenuItem(value: p, child: Text(p.label)),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              setState(() => _period = value);
-            }
-          },
-        ),
-        if (_period == SummaryPeriod.custom) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _DateField(
-                  label: 'Da',
-                  value: _customStart,
-                  onTap: () => _pickCustomDate(isStart: true),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _DateField(
-                  label: 'A',
-                  value: _customEnd,
-                  onTap: () => _pickCustomDate(isStart: false),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
+    final periodSection = PeriodFilterSection(
+      period: _period,
+      customStart: _customStart,
+      customEnd: _customEnd,
+      onPeriodChanged: (value) => setState(() => _period = value),
+      onCustomStartChanged: (value) => setState(() => _customStart = value),
+      onCustomEndChanged: (value) => setState(() => _customEnd = value),
     );
 
     return ExpenseFiltersCard(
@@ -228,52 +194,6 @@ class _BudgetSummaryScreenState extends ConsumerState<BudgetSummaryScreen> {
       excludeExceptional: _excludeExceptional,
       onExcludeExceptionalChanged: (v) => setState(() => _excludeExceptional = v),
       periodSection: periodSection,
-    );
-  }
-
-  Future<void> _pickCustomDate({required bool isStart}) async {
-    final initial = (isStart ? _customStart : _customEnd) ?? DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-    );
-    if (picked == null) return;
-    setState(() {
-      if (isStart) {
-        _customStart = picked;
-      } else {
-        _customEnd = picked;
-      }
-    });
-  }
-}
-
-/// Campo data tappabile (apre il date picker) usato dal periodo personalizzato.
-class _DateField extends StatelessWidget {
-  const _DateField({required this.label, required this.value, required this.onTap});
-
-  final String label;
-  final DateTime? value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label, isDense: true),
-        child: Text(
-          value != null ? formatDate(value!) : 'gg/mm/aaaa',
-          style: TextStyle(
-            color: value != null
-                ? Theme.of(context).colorScheme.onSurface
-                : Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -29,8 +29,11 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  // Stato dei filtri: stesso modello della pagina grafici, senza il periodo
-  // (le box mostrano sempre il mese corrente, la lista sempre tutto lo storico).
+  // Stato dei filtri: stesso modello della pagina grafici.
+  // Box e lista mostrano esattamente le stesse voci filtrate.
+  SummaryPeriod _period = SummaryPeriod.thisMonth;
+  DateTime? _customStart;
+  DateTime? _customEnd;
   final Set<String> _categoryIds = {};
   final Set<String> _subcategoryIds = {};
   final Set<String> _tagIds = {};
@@ -84,31 +87,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           final categories = categoriesAsync.value ?? const <ExpenseCategory>[];
           final tags = tagsAsync.value ?? const <Tag>[];
 
-          // Filtri (categorie/sottocategorie/tag/straordinarie) applicati su tutto
-          // lo storico: la lista mostra l'elenco filtrato per intero, mentre le box
-          // ripartono dallo stesso elenco ma limitato al mese corrente.
+          // Tutti i filtri (periodo compreso) producono un unico elenco: le box ne
+          // sommano uscite ed entrate, la lista lo mostra.
           final filtered = filterExpenses(
             expenses,
-            period: SummaryPeriod.all,
+            period: _period,
             categoryIds: _categoryIds,
             subcategoryIds: _subcategoryIds,
             tagIds: _tagIds,
             excludeExceptional: _excludeExceptional,
+            customStart: _customStart,
+            customEnd: _customEnd,
           );
-
-          final now = DateTime.now();
-          bool isCurrentMonth(DateTime d) => d.year == now.year && d.month == now.month;
-
-          var monthExpenses = 0.0;
-          var monthIncome = 0.0;
-          for (final e in filtered) {
-            if (!isCurrentMonth(e.date)) continue;
-            if (e.isIncome) {
-              monthIncome += e.amount;
-            } else {
-              monthExpenses += e.amount;
-            }
-          }
+          final totals = computeTotals(filtered);
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -121,16 +112,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     Expanded(
                       child: _SummaryCard(
-                        label: 'Uscite mese corrente',
-                        amount: monthExpenses,
+                        label: 'Uscite · ${_period.label}',
+                        amount: totals.outcome,
                         accent: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _SummaryCard(
-                        label: 'Entrate mese corrente',
-                        amount: monthIncome,
+                        label: 'Entrate · ${_period.label}',
+                        amount: totals.income,
                         accent: context.appColors.success,
                       ),
                     ),
@@ -138,7 +129,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('Ultimi movimenti', style: Theme.of(context).textTheme.titleMedium),
+              Text('Movimenti', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
               if (filtered.isEmpty)
                 Padding(
@@ -174,7 +165,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Barra filtri (stesso aspetto della pagina grafici, senza il periodo).
+  /// Barra filtri (stessa della pagina grafici).
   Widget _buildFilters(List<ExpenseCategory> categories, List<Tag> tags) {
     void toggleCategory(String id) {
       setState(() {
@@ -212,6 +203,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onToggleTag: toggleTag,
       excludeExceptional: _excludeExceptional,
       onExcludeExceptionalChanged: (v) => setState(() => _excludeExceptional = v),
+      periodSection: PeriodFilterSection(
+        period: _period,
+        customStart: _customStart,
+        customEnd: _customEnd,
+        onPeriodChanged: (value) => setState(() => _period = value),
+        onCustomStartChanged: (value) => setState(() => _customStart = value),
+        onCustomEndChanged: (value) => setState(() => _customEnd = value),
+      ),
     );
   }
 
