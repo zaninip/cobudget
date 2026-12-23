@@ -29,7 +29,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  // Stato dei filtri: stesso modello della pagina grafici.
+  // Stato dei filtri: stesso modello della pagina grafici, più "mostra movimenti
+  // futuri" (spento di default, nasconde ad es. le rate future delle spalmate).
   // Box e lista mostrano esattamente le stesse voci filtrate.
   SummaryPeriod _period = SummaryPeriod.thisMonth;
   DateTime? _customStart;
@@ -38,6 +39,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final Set<String> _subcategoryIds = {};
   final Set<String> _tagIds = {};
   bool _excludeExceptional = false;
+  bool _showFuture = false;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             subcategoryIds: _subcategoryIds,
             tagIds: _tagIds,
             excludeExceptional: _excludeExceptional,
+            excludeFuture: !_showFuture,
             customStart: _customStart,
             customEnd: _customEnd,
           );
@@ -165,7 +168,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Barra filtri (stessa della pagina grafici).
+  /// Barra filtri (stessa della pagina grafici, più "mostra movimenti futuri").
   Widget _buildFilters(List<ExpenseCategory> categories, List<Tag> tags) {
     void toggleCategory(String id) {
       setState(() {
@@ -203,6 +206,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onToggleTag: toggleTag,
       excludeExceptional: _excludeExceptional,
       onExcludeExceptionalChanged: (v) => setState(() => _excludeExceptional = v),
+      showFuture: _showFuture,
+      onShowFutureChanged: (v) => setState(() => _showFuture = v),
       periodSection: PeriodFilterSection(
         period: _period,
         customStart: _customStart,

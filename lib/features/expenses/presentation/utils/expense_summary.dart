@@ -85,7 +85,9 @@ DateRange periodRange(
 
 /// Filtra le voci per periodo, categorie, sottocategorie e tag selezionate.
 /// Set vuoti = nessun vincolo su quella dimensione (tutte). Con
-/// [excludeExceptional] a true scarta le spese marcate come straordinarie.
+/// [excludeExceptional] a true scarta le spese marcate come straordinarie; con
+/// [excludeFuture] a true scarta le voci con data successiva a oggi (es. le rate
+/// future delle spese spalmate).
 List<Expense> filterExpenses(
   List<Expense> expenses, {
   required SummaryPeriod period,
@@ -93,19 +95,23 @@ List<Expense> filterExpenses(
   Set<String> subcategoryIds = const {},
   Set<String> tagIds = const {},
   bool excludeExceptional = false,
+  bool excludeFuture = false,
   DateTime? customStart,
   DateTime? customEnd,
   DateTime? now,
 }) {
+  final today = now ?? DateTime.now();
   final range = periodRange(
     period,
-    now ?? DateTime.now(),
+    today,
     customStart: customStart,
     customEnd: customEnd,
   );
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
   return [
     for (final e in expenses)
       if (range.contains(e.date) &&
+          (!excludeFuture || e.date.isBefore(tomorrow)) &&
           (!excludeExceptional || !e.isExceptional) &&
           (categoryIds.isEmpty || categoryIds.contains(e.categoryId)) &&
           (subcategoryIds.isEmpty ||

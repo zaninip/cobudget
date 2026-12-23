@@ -148,6 +148,24 @@ void main() {
         expect(result.map((e) => e.id), isNot(contains('d')));
       });
     });
+
+    test('excludeFuture scarta le voci successive a oggi, oggi incluso', () {
+      final withFuture = [
+        _expense(id: 'oggi', date: DateTime(2026, 6, 16), amount: 1),
+        _expense(id: 'domani', date: DateTime(2026, 6, 17), amount: 1),
+        _expense(id: 'rata', date: DateTime(2026, 9, 1), amount: 1),
+        _expense(id: 'ieri', date: DateTime(2026, 6, 15), amount: 1),
+      ];
+      final hidden = filterExpenses(
+        withFuture,
+        period: SummaryPeriod.all,
+        excludeFuture: true,
+        now: now,
+      );
+      expect(hidden.map((e) => e.id), ['oggi', 'ieri']);
+      final shown = filterExpenses(withFuture, period: SummaryPeriod.all, now: now);
+      expect(shown, hasLength(4));
+    });
   });
 
   group('computeTotals', () {

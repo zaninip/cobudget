@@ -9,7 +9,8 @@ import '../utils/expense_summary.dart';
 /// budget: periodo ([periodSection], di solito un [PeriodFilterSection]),
 /// categorie, sottocategorie (limitate alle categorie scelte) e tag, tutti come
 /// menù a tendina a selezione multipla ([MultiSelectFilterMenu], compatti anche
-/// con molte voci), più il filtro "Escludi spese straordinarie".
+/// con molte voci), più il filtro "Escludi spese straordinarie" e, se
+/// [onShowFutureChanged] è valorizzato, "Mostra movimenti futuri".
 class ExpenseFiltersCard extends StatelessWidget {
   const ExpenseFiltersCard({
     super.key,
@@ -24,6 +25,8 @@ class ExpenseFiltersCard extends StatelessWidget {
     required this.excludeExceptional,
     required this.onExcludeExceptionalChanged,
     this.periodSection,
+    this.showFuture = false,
+    this.onShowFutureChanged,
   });
 
   final List<ExpenseCategory> categories;
@@ -39,6 +42,10 @@ class ExpenseFiltersCard extends StatelessWidget {
 
   /// Sezione periodo mostrata in cima alla card.
   final Widget? periodSection;
+
+  /// Filtro "Mostra movimenti futuri" (solo home): nascosto se il callback è null.
+  final bool showFuture;
+  final ValueChanged<bool>? onShowFutureChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +93,17 @@ class ExpenseFiltersCard extends StatelessWidget {
               emptyText: 'Nessuna tag ancora',
             ),
             const SizedBox(height: 4),
-            _ExcludeExceptionalRow(
+            _CheckboxRow(
+              label: 'Escludi spese straordinarie',
               value: excludeExceptional,
               onChanged: onExcludeExceptionalChanged,
             ),
+            if (onShowFutureChanged != null)
+              _CheckboxRow(
+                label: 'Mostra movimenti futuri',
+                value: showFuture,
+                onChanged: onShowFutureChanged!,
+              ),
           ],
         ),
       ),
@@ -288,10 +302,11 @@ class _DateField extends StatelessWidget {
   }
 }
 
-/// Riga compatta con la checkbox "Escludi spese straordinarie".
-class _ExcludeExceptionalRow extends StatelessWidget {
-  const _ExcludeExceptionalRow({required this.value, required this.onChanged});
+/// Riga compatta con una checkbox di filtro (es. "Escludi spese straordinarie").
+class _CheckboxRow extends StatelessWidget {
+  const _CheckboxRow({required this.label, required this.value, required this.onChanged});
 
+  final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -312,10 +327,7 @@ class _ExcludeExceptionalRow extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Escludi spese straordinarie',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+              child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
             ),
           ],
         ),
